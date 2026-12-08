@@ -94,8 +94,10 @@ summation!(expansion, m_order)
 
 ## Writing to JSON
 
-Lastly, write the results to a JSON file for future computations.
+Lastly, write the results to a JSON file for future computations. Weak cluster
+expansions require extra information to output bonds, so the cluster set is passed
+as well.
 
 ```julia
-write_to_json(expansion, lattice, joinpath(output_dir, "square_lattice_weak_cluster_expansion.json"))
+write_to_json(expansion, iso_clusters, lattice, joinpath(output_dir, "square_lattice_weak_cluster_expansion.json"))
 ```

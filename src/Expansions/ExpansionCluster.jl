@@ -45,9 +45,7 @@ ExpansionCluster(cluster::AbstractCluster, clusters::AbstractClusterSet, lattice
 ExpansionCluster(cluster::AbstractCluster, clusters::AbstractClusterSet, lattice::Union{WeakClusterExpansionLattice,FiniteWeakClusterExpansionLattice}) =
         _build_expansion_cluster(just_lattice_vertices(connections(lattice), cluster.vertices), cluster, clusters, lattice)
 
-function ExpansionCluster(lv::Int, single_site_hash::UInt, n_single_site_clusters::Int)
-        cluster_lattice_constant = 1 / n_single_site_clusters
-
+function ExpansionCluster(lv::Int, single_site_hash::UInt, cluster_lattice_constant::Float64)
         ExpansionCluster(LatticeVertices(lv), cluster_lattice_constant, UInt[], Dict{UInt,Float64}(single_site_hash => 1.0))
 end
 

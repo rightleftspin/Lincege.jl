@@ -49,4 +49,4 @@ reduce_clusters!(iso_clusters, trans_clusters)
 expansion = Expansion(iso_clusters, lattice)
 summation!(expansion, m_order)
 
-write_to_json(expansion, lattice, joinpath(output_dir, "square_lattice_weak_cluster_expansion.json"))
+write_to_json(expansion, iso_clusters, lattice, joinpath(output_dir, "square_lattice_weak_cluster_expansion.json"))

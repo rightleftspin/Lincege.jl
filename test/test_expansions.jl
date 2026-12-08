@@ -67,6 +67,49 @@
                 @test Set([round(v, digits=6) for v in values(weights(expansion, 4))]) == Set((3.0, -6.0, 2.0, 1.0, 0.0))
         end
 
+        @testset "Single-site weights" begin
+                @testset "WeakClusterExpansionLattice (SymmetricClusterSet)" begin
+                        m_order = 3
+                        lattice = WeakClusterExpansionLattice(m_order, square_cluster_uc)
+                        trans_clusters = TranslationClusterSet(lattice)
+                        clusters_from_lattice!(trans_clusters, lattice)
+                        sym_clusters = SymmetricClusterSet(lattice, :Square)
+                        reduce_clusters!(sym_clusters, trans_clusters)
+                        expansion = Expansion(sym_clusters, lattice)
+                        summation!(expansion, m_order)
+
+                        @test Set([round(v, digits=6) for v in values(weights(expansion, 1))]) == Set((1.0))
+                end
+
+                @testset "FiniteWeakClusterExpansionLattice (SymmetricClusterSet)" begin
+                        m_order = 3
+                        lattice = FiniteWeakClusterExpansionLattice((3, 3), square_cluster_uc, m_order)
+                        connected_clusters = ConnectedClusterSet(lattice)
+                        clusters_from_lattice!(connected_clusters, lattice)
+                        sym_clusters = SymmetricClusterSet(lattice, :Square)
+                        reduce_clusters!(sym_clusters, connected_clusters)
+                        expansion = Expansion(sym_clusters, lattice)
+                        summation!(expansion, m_order)
+
+                        @test Set([round(v, digits=6) for v in values(weights(expansion, 1))]) == Set((1.0))
+                end
+
+                @testset "StrongClusterExpansionLattice with unequal site colors (IsomorphicClusterSet)" begin
+                        m_order = 2
+                        two_color_uc = ExpansionUnitCell(pyro_exp_uc_uc.basis, pyro_exp_uc_uc.primitive_vectors, [[1, 1, 1, 2]],
+                                pyro_exp_uc_uc.translation_labels, pyro_exp_uc_uc.bonds, pyro_exp_uc_uc.expansion_bonds)
+                        lattice = StrongClusterExpansionLattice(m_order, two_color_uc)
+                        trans_clusters = TranslationClusterSet(lattice)
+                        clusters_from_lattice!(trans_clusters, lattice)
+                        iso_clusters = IsomorphicClusterSet(lattice)
+                        reduce_clusters!(iso_clusters, trans_clusters)
+                        expansion = Expansion(iso_clusters, lattice)
+                        summation!(expansion, m_order)
+
+                        @test Set([round(v, digits=6) for v in values(weights(expansion, 1))]) == Set((0.75, 0.25))
+                end
+        end
+
         @testset "write_to_json" begin
                 expected_keys = ["bonds", "cluster_hash", "coordinates",
                         "n_sites", "order", "site_colors", "weights"]
@@ -164,7 +207,7 @@
 
                         mktempdir() do dir
                                 path = joinpath(dir, "expansion.json")
-                                write_to_json(expansion, lattice, path)
+                                write_to_json(expansion, iso_clusters, lattice, path)
                                 data = JSON.parse(read(path, String))
 
                                 @test length(data) == length(iso_clusters) + n_unique_sites(iso_clusters)
@@ -190,6 +233,63 @@
                                 @test length(order3[1]["bonds"]) == 8
                                 @test order3[1]["bonds"][1][end] == 1
                                 @test order3[1]["weights"] == [0, 0, 1]
+                        end
+                end
+
+                @testset "WeakClusterExpansionLattice bonds belong to cluster units" begin
+                        m_order = 4
+                        lattice = WeakClusterExpansionLattice(m_order, square_cluster_uc)
+                        trans_clusters = TranslationClusterSet(lattice)
+                        clusters_from_lattice!(trans_clusters, lattice)
+                        iso_clusters = IsomorphicClusterSet(lattice)
+                        reduce_clusters!(iso_clusters, trans_clusters)
+                        expansion = Expansion(iso_clusters, lattice)
+                        summation!(expansion, m_order)
+
+                        mktempdir() do dir
+                                path = joinpath(dir, "expansion.json")
+                                write_to_json(expansion, iso_clusters, lattice, path)
+                                data = JSON.parse(read(path, String))
+
+                                @test all(e -> length(e["bonds"]) == 4 * (e["order"] - 1), data)
+                        end
+                end
+
+                @testset "FiniteWeakClusterExpansionLattice bonds belong to cluster units" begin
+                        m_order = 3
+                        lattice = FiniteWeakClusterExpansionLattice((3, 3), square_cluster_uc, m_order)
+                        connected_clusters = ConnectedClusterSet(lattice)
+                        clusters_from_lattice!(connected_clusters, lattice)
+                        iso_clusters = IsomorphicClusterSet(lattice)
+                        reduce_clusters!(iso_clusters, connected_clusters)
+                        expansion = Expansion(iso_clusters, lattice)
+                        summation!(expansion, m_order)
+
+                        mktempdir() do dir
+                                path = joinpath(dir, "expansion.json")
+                                write_to_json(expansion, iso_clusters, lattice, path)
+                                data = JSON.parse(read(path, String))
+
+                                @test all(e -> length(e["bonds"]) == 4 * (e["order"] - 1), data)
+                        end
+                end
+
+                @testset "WeakClusterExpansionLattice bonds belong to cluster units (SymmetricClusterSet)" begin
+                        m_order = 4
+                        lattice = WeakClusterExpansionLattice(m_order, square_cluster_uc)
+                        trans_clusters = TranslationClusterSet(lattice)
+                        clusters_from_lattice!(trans_clusters, lattice)
+                        sym_clusters = SymmetricClusterSet(lattice, :Square)
+                        reduce_clusters!(sym_clusters, trans_clusters)
+                        expansion = Expansion(sym_clusters, lattice)
+                        summation!(expansion, m_order)
+
+                        mktempdir() do dir
+                                path = joinpath(dir, "expansion.json")
+                                write_to_json(expansion, sym_clusters, lattice, path)
+                                data = JSON.parse(read(path, String))
+
+                                @test all(e -> length(e["bonds"]) == 4 * (e["order"] - 1), data)
                         end
                 end
         end
@@ -252,6 +352,36 @@
                 end
         end
 
+        @testset "write_to_json isomorphic + symmetric relation (WeakClusterExpansionLattice)" begin
+                m_order = 4
+                lattice = WeakClusterExpansionLattice(m_order, square_cluster_uc)
+
+                trans_clusters = TranslationClusterSet(lattice)
+                clusters_from_lattice!(trans_clusters, lattice)
+
+                iso_clusters = IsomorphicClusterSet(lattice)
+                reduce_clusters!(iso_clusters, trans_clusters)
+                sym_clusters = SymmetricClusterSet(lattice, :Square)
+                reduce_clusters!(sym_clusters, trans_clusters)
+
+                iso_expansion = Expansion(iso_clusters, lattice)
+                summation!(iso_expansion, m_order)
+                sym_expansion = Expansion(sym_clusters, lattice)
+                summation!(sym_expansion, m_order)
+
+                mktempdir() do dir
+                        path = joinpath(dir, "related.json")
+                        write_to_json(iso_expansion, iso_clusters, sym_expansion, sym_clusters, lattice, path)
+                        data = JSON.parse(read(path, String))
+
+                        @test length(data) == length(iso_clusters) + n_unique_sites(iso_clusters)
+                        @test all(e -> length(e["canonical_bonds"]) == 4 * (e["order"] - 1), data)
+
+                        total_related = sum(length(entry["related_symmetric"]) for entry in data)
+                        @test total_related == length(sym_expansion.expansion_clusters)
+                end
+        end
+
         @testset "write_to_txt_file" begin
                 for (name, lattice, m_order) in (
                         ("SiteExpansionLattice", SiteExpansionLattice(3, square_uc), 3),
@@ -269,8 +399,13 @@
                                 mktempdir() do dir
                                         json_path = joinpath(dir, "expansion.json")
                                         txt_path = joinpath(dir, "expansion.txt")
-                                        write_to_json(expansion, lattice, json_path)
-                                        write_to_txt_file(expansion, lattice, txt_path)
+                                        if lattice isa WeakClusterExpansionLattice
+                                                write_to_json(expansion, iso_clusters, lattice, json_path)
+                                                write_to_txt_file(expansion, iso_clusters, lattice, txt_path)
+                                        else
+                                                write_to_json(expansion, lattice, json_path)
+                                                write_to_txt_file(expansion, lattice, txt_path)
+                                        end
                                         data = JSON.parse(read(json_path, String))
                                         lines = readlines(txt_path)
 

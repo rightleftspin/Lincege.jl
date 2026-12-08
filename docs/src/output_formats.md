@@ -12,6 +12,14 @@ write_to_json(expansion, lattice, "clusters.json")
 write_to_txt_file(expansion, lattice, "clusters.txt")
 ```
 
+Weak cluster expansions require extra information to output bonds, so pass the
+cluster set as well:
+
+```julia
+write_to_json(expansion, clusters, lattice, "clusters.json")
+write_to_txt_file(expansion, clusters, lattice, "clusters.txt")
+```
+
 ### JSON
 
 The file is an array of cluster objects:
