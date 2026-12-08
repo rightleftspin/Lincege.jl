@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        julia-version: ['1.11', '1.12']
+        julia-version: ['1']
     steps:
       - uses: actions/checkout@v7
       - uses: julia-actions/setup-julia@v3

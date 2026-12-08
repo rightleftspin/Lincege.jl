@@ -19,7 +19,50 @@ function write_to_json(e::Expansion, lattice::AbstractLattice, filepath::String)
         end
 end
 
-function _expansion_export_data(e::Expansion, lattice::AbstractLattice)
+"""
+    write_to_json(expansion, clusters, lattice, filepath)
+
+Serialize an `Expansion` and its associated `lattice` geometry to a JSON file at
+`filepath`. This is specifically for the weak cluster expansions, which require extra
+information to output bonds.
+
+- `cluster_hash`   - unique cluster identifier (string representation of UInt64)
+- `order`          - 1-based order index into the expansion's `order_ids`
+- `n_sites`        - number of sites in the cluster
+- `coordinates`    - list of Cartesian coordinate vectors (one per site)
+- `site_colors`    - list of integer site-color labels (one per site)
+- `bonds`          - edge list `[i, j, weight]` using local 1-based indices
+- `weights`        - vector of weights per order for the cluster
+"""
+function write_to_json(e::Expansion, clusters::AbstractClusterSet,
+        lattice::Union{WeakClusterExpansionLattice,FiniteWeakClusterExpansionLattice}, filepath::String)
+        data = _expansion_export_data(e, lattice, clusters)
+        open(filepath, "w") do io
+                JSON.print(io, data, 2)
+        end
+end
+
+_cluster_bond_matrix(adj::Matrix, vertices::LatticeVertices, ::UInt, ::AbstractLattice, clusters) =
+        adj[vertices, vertices]
+
+function _cluster_bond_matrix(adj::Matrix, vertices::LatticeVertices, cluster_hash::UInt,
+        lattice::Union{WeakClusterExpansionLattice,FiniteWeakClusterExpansionLattice}, clusters)
+        sub_adj = adj[vertices, vertices]
+        length(vertices) == 1 && return sub_adj
+        _, mask = connections(lattice)[get(clusters, cluster_hash, nothing).vertices]
+        sub_adj[mask] .= 0
+        sub_adj
+end
+
+_hashing_vertices(cluster::ExpansionCluster, ::UInt, ::AbstractLattice, clusters) = cluster.vertices
+
+function _hashing_vertices(cluster::ExpansionCluster, cluster_hash::UInt,
+        ::Union{WeakClusterExpansionLattice,FiniteWeakClusterExpansionLattice}, clusters)
+        length(cluster.vertices) == 1 && return cluster.vertices
+        get(clusters, cluster_hash, nothing).vertices
+end
+
+function _expansion_export_data(e::Expansion, lattice::AbstractLattice, clusters=nothing)
         all_coords = get_coordinates(lattice)
         all_colors = get_site_colors(lattice)
         adj = bond_matrix(lattice)
@@ -35,7 +78,7 @@ function _expansion_export_data(e::Expansion, lattice::AbstractLattice)
 
                         coords = [collect(col) for col in eachcol(all_coords[:, vertices])]
                         colors = collect(all_colors[vertices])
-                        bonds = [[b[1], b[2], b[3]] for b in adj_mat_to_edge_list(adj[vertices, vertices])]
+                        bonds = [[b[1], b[2], b[3]] for b in adj_mat_to_edge_list(_cluster_bond_matrix(adj, vertices, cluster_hash, lattice, clusters))]
                         wts = [get(d, cluster_hash, 0.0) for d in all_weights]
 
                         push!(clusters_data, Dict(
@@ -90,10 +133,10 @@ function _expansion_export_data(iso_expansion::Expansion, iso_set::ClusterSet{Ci
                         vertices = cluster.vertices
                         n = length(vertices)
 
-                        _, perm = ghash_with_permutation(iso_hasher, vertices)
+                        _, perm = ghash_with_permutation(iso_hasher, _hashing_vertices(cluster, cluster_hash, lattice, iso_set))
                         order = sortperm(collect(perm))
 
-                        sub_adj = adj[vertices, vertices]
+                        sub_adj = _cluster_bond_matrix(adj, vertices, cluster_hash, lattice, iso_set)
                         sub_colors = collect(all_colors[vertices])
                         canonical_adj = sub_adj[order, order]
                         canonical_colors = sub_colors[order]
@@ -117,7 +160,7 @@ function _expansion_export_data(iso_expansion::Expansion, iso_set::ClusterSet{Ci
                         cluster = sym_expansion.expansion_clusters[cluster_hash]
                         vertices = cluster.vertices
 
-                        iso_hash, perm = ghash_with_permutation(iso_hasher, vertices)
+                        iso_hash, perm = ghash_with_permutation(iso_hasher, _hashing_vertices(cluster, cluster_hash, lattice, sym_set))
                         haskey(entries, iso_hash) || error("Symmetric cluster $(cluster_hash) has no related isomorphic cluster (iso hash $(iso_hash)); both expansions must be built over the same lattice.")
 
                         order = sortperm(collect(perm))
@@ -146,7 +189,26 @@ with one line per cluster:
 `n_sites : cluster_hash : bonds : coordinates : site_colors : weights : order`
 """
 function write_to_txt_file(e::Expansion, lattice::AbstractLattice, filepath::AbstractString)
-        data = _expansion_export_data(e, lattice)
+        _write_txt_data(_expansion_export_data(e, lattice), filepath)
+end
+
+"""
+    write_to_txt_file(expansion, clusters, lattice, filepath)
+
+Write the same cluster data as `write_to_json` in a colon-separated text format,
+with one line per cluster:
+
+`n_sites : cluster_hash : bonds : coordinates : site_colors : weights : order`
+
+This is specifically for the weak cluster expansions, which require extra information
+to output bonds.
+"""
+function write_to_txt_file(e::Expansion, clusters::AbstractClusterSet,
+        lattice::Union{WeakClusterExpansionLattice,FiniteWeakClusterExpansionLattice}, filepath::AbstractString)
+        _write_txt_data(_expansion_export_data(e, lattice, clusters), filepath)
+end
+
+function _write_txt_data(data, filepath::AbstractString)
         sort!(data; by=entry -> (entry["order"], parse(UInt, entry["cluster_hash"])))
         open(filepath, "w") do io
                 println(io, "# n_sites : cluster_hash : bonds : coordinates : site_colors : weights : order")

@@ -27,24 +27,29 @@ function _build_site_expansion(clusters::AbstractClusterSet, lattice::AbstractLa
         Expansion(expansion_clusters, order_ids, 0)
 end
 
+_single_site_representatives(lattice::AbstractClusterExpansionLattice) =
+        unique(lv -> get_labels(lattice)[lv], eachindex(get_labels(lattice)))
+_single_site_representatives(lattice::AbstractFiniteClusterExpansionLattice) = 1:n_unique_sites(lattice)
+
 function _build_cluster_expansion(clusters::AbstractClusterSet, lattice::AbstractLattice)
         expansion_clusters = Dict{UInt,ExpansionCluster}()
         sizehint!(expansion_clusters, length(clusters) + n_unique_sites(clusters))
         order_ids = [Vector{UInt}() for _ in 1:(max_order(lattice)+1)]
 
-        lv::Int = 1
-        n_single_site_clusters = n_unique_sites(clusters)
-        n_total_sites = length(get_labels(lattice))
-        while length(order_ids[1]) < n_single_site_clusters && lv <= n_total_sites
-
+        single_site_vertices = Dict{UInt,Int}()
+        single_site_counts = Dict{UInt,Int}()
+        for lv in _single_site_representatives(lattice)
                 lv_hash = ghash(clusters, LatticeVertices(lv))
 
-                if !haskey(expansion_clusters, lv_hash)
-                        expansion_clusters[lv_hash] = ExpansionCluster(lv, lv_hash, n_single_site_clusters)
+                if !haskey(single_site_vertices, lv_hash)
+                        single_site_vertices[lv_hash] = lv
                         push!(order_ids[1], lv_hash)
                 end
 
-                lv += 1
+                single_site_counts[lv_hash] = get(single_site_counts, lv_hash, 0) + 1
+        end
+        for lv_hash in order_ids[1]
+                expansion_clusters[lv_hash] = ExpansionCluster(single_site_vertices[lv_hash], lv_hash, single_site_counts[lv_hash] / n_unique_sites(lattice))
         end
 
         cluster_vec = collect(clusters)

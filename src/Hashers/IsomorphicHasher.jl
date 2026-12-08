@@ -65,6 +65,17 @@ function ghash_with_permutation(h::IsomorphicHasher, lattice_vertices::LatticeVe
         end
 end
 
+function ghash_with_permutation(h::IsomorphicHasher{WeakClusterConnections}, expansion_vertices::ExpansionVertices)
+        lattice_vertices, mask = h.connections[expansion_vertices]
+        hm = h.hashing_matrix[lattice_vertices, lattice_vertices]
+        hm[mask] .= 0
+        if h.is_weighted
+                weighted_iso_hash(hm, h.labels[lattice_vertices])
+        else
+                unweighted_iso_hash(hm, h.labels[lattice_vertices])
+        end
+end
+
 """
 Finds the canonical ordering of an edge-labeled cluster using Nauty.
 Returns `(nauty_hash, permutation)`.
